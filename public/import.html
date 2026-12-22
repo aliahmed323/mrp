@@ -1,0 +1,22 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font-family:sans-serif;padding:20px;max-width:480px;margin:auto}label,button{display:block;width:100%;margin:12px 0;padding:14px;font-size:16px;box-sizing:border-box;border:1px solid #888;border-radius:8px}</style>
+<h2>استيراد ونسخ احتياطي</h2>
+<label>اختر ملف البيانات (json)<br><input type="file" id="f" accept=".json,application/json"></label>
+<button id="b">تنزيل نسخة احتياطية</button><p id="m"></p>
+<script>
+const say=t=>document.getElementById('m').textContent=t;
+const open=()=>new Promise((ok,no)=>{const r=indexedDB.open('MedRepDB');r.onupgradeneeded=()=>r.transaction.abort();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(Error('افتح التطبيق أولاً ثم ارجع لهذه الصفحة'))});
+const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+document.getElementById('f').onchange=async e=>{try{
+const data=JSON.parse(await e.target.files[0].text()),db=await open();
+const names=Object.keys(data).filter(n=>db.objectStoreNames.contains(n));
+const tx=db.transaction(names,'readwrite');let n=0;
+const done=new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=()=>no(tx.error)});
+for(const t of names){const s=tx.objectStore(t),old=await req(s.getAll());
+const ids=new Set(old.map(x=>x.id));
+for(const x of data[t])if(!ids.has(x.id)){s.put(x);n++}}
+await done;say('تم إدخال '+n+' سجل. افتح التطبيق الآن.')}catch(x){say('خطأ: '+x.message)}};
+document.getElementById('b').onclick=async()=>{try{const db=await open(),o={};
+for(const t of db.objectStoreNames)o[t]=await req(db.transaction(t).objectStore(t).getAll());
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='medrep-backup.json';a.click()}catch(x){say('خطأ: '+x.message)}};
+</script></html>
